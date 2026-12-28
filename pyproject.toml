@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "self-healing-llm-gateway"
+version = "0.1.0"
+description = "LLM gateway that fails over to a backup model when the primary stops responding"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "William Kwaw Nrenzah" }]
+dependencies = []
+
+[project.scripts]
+self-healing-llm-gateway = "self_healing_llm_gateway.server:serve"
+self-healing-llm-gateway-demo = "self_healing_llm_gateway.demo:run_demo"
+
+[tool.setuptools.packages.find]
+where = ["src"]
