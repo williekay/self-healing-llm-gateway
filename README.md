@@ -240,6 +240,8 @@ curl -s localhost:8080/health
 docker compose up --build                   # non-root, healthchecked
 ```
 
+Docker build and run verified Dec 29, 2026: image `williekay/self-healing-llm-gateway:local` built from this Dockerfile and the container health endpoint returned 200.
+
 Endpoints: `POST /v1/chat/completions`, `GET /health`, `GET /ready`, `GET /metrics`, `GET /v1/models`, `GET /providers`, and more
 in [docs/api.md](docs/api.md). Architecture notes:
 [docs/architecture.md](docs/architecture.md). Config is env/JSON

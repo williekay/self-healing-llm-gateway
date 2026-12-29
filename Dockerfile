@@ -5,6 +5,7 @@ WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src ./src
 RUN useradd --create-home app && mkdir -p /app/data && chown -R app /app
+RUN chmod -R a+rX /app
 USER app
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
