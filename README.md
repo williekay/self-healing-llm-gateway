@@ -197,9 +197,10 @@ Honest list:
 - No streaming responses; completions are request/response only.
 - Two providers in the chain (primary + backup), fixed by the config loader.
   The gateway core itself accepts any list.
-- No authentication on the gateway's own endpoints. Put it behind your own
-  auth or on a private network, and disable the control endpoint
-  (`GATEWAY_CONTROL_ENABLED=false`) outside local demos.
+- Authentication is one optional shared API key (`GATEWAY_API_KEY`) plus
+  per-client rate limiting. That is a floor, not a product: put it behind
+  your own auth or on a private network for anything real, and disable the
+  control endpoint (`GATEWAY_CONTROL_ENABLED=false`) outside local demos.
 - Latency samples are kept for the life of the process, unbounded. Fine for a
   demo; a long-running deployment would want a rolling window.
 - Mock token usage is a word count estimate, not a real tokenizer.
@@ -210,8 +211,59 @@ Honest list:
 - N-provider chains from config, with weighted or latency-based selection.
 - Rolling-window metrics and a Prometheus exposition format.
 - Shared breaker state (Redis) for multi-replica deployments.
-- Per-client API keys and rate limiting on the gateway itself.
+- Per-client API keys with quotas (today: one optional shared key +
+  per-client rate limiting).
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Service layer, API and history (deepened 2026-12-29)
+
+I deepened this from a core-plus-CLI project into a layered service,
+without changing the core behaviour above:
+
+```mermaid
+flowchart TD
+    CLI[CLI] --> SVC[service.py]
+    API[api.py HTTP JSON] --> SVC
+    SVC --> CORE[core engine]
+    SVC --> DB[(SQLite history)]
+```
+
+Quickstart:
+
+```bash
+make test                                   # 44 tests
+PYTHONPATH=src python3 -m self_healing_llm_gateway serve --port 8080
+curl -s localhost:8080/health
+docker compose up --build                   # non-root, healthchecked
+```
+
+Endpoints: `POST /v1/chat/completions`, `GET /health`, `GET /ready`, `GET /metrics`, `GET /v1/models`, `GET /providers`, and more
+in [docs/api.md](docs/api.md). Architecture notes:
+[docs/architecture.md](docs/architecture.md). Config is env/JSON
+(`GATEWAY_*`, see `.env.example`); logs are structured JSON;
+errors are typed with stable codes.
+
+Real output from my re-run:
+
+```text
+primary [primary] Answer to: hello
+failover: backup True
+models: ['auto', 'mock-primary', 'mock-backup']   audited requests: 2
+```
+
+Measured: Re-ran 2026-12-29: demo 13/13 requests succeeded across a killed primary (5 failovers); service-layer check above used the in-repo mock providers (synthetic, no network, no keys). Latencies vary by machine and I am not quoting them as a benchmark.
+
+Design decisions and tradeoffs: Validation and rate limiting run before any provider is touched, so garbage requests never trip a breaker. The audit trail stores a 120-char prompt preview, provider, failover flag and latency, not full prompts, because an audit log that hoards user text is a liability. Rate limiting is per API key when present, else per IP; buckets are in-process, which is correct for one replica and documented as such. Auth is a single optional shared key from the environment; per-client keys are roadmap, not a claim.
+
+Honest limitations: No streaming; two providers from config (core accepts a list); in-process rate-limit/breaker state (single replica); latency samples unbounded; mock usage is a word-count estimate.
+
+Roadmap:
+
+- Streaming (SSE) with failover before first token
+- N-provider config with weighted selection
+- Per-client API keys with quotas
+- Prometheus metrics + rolling windows
+- Shared state for multi-replica deploys

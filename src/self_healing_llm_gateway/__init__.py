@@ -5,7 +5,7 @@ from .gateway import Gateway, GatewayClientError, GatewayResult, GatewayUnavaila
 from .metrics import Metrics
 from .providers import MockProvider, OpenAICompatibleProvider, ProviderError
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "BreakerState",

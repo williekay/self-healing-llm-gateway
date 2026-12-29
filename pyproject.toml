@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "self-healing-llm-gateway"
-version = "0.1.0"
+version = "0.2.0"
 description = "LLM gateway that fails over to a backup model when the primary stops responding"
 readme = "README.md"
 requires-python = ">=3.11"

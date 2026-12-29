@@ -19,6 +19,9 @@ class Settings:
     failure_threshold: int = 3
     cooldown_seconds: float = 5.0
     control_enabled: bool = True
+    db_path: str = "data/gateway-history.db"
+    rate_limit_per_minute: int = 120
+    api_key: str | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -32,6 +35,9 @@ class Settings:
             cooldown_seconds=float(os.environ.get("CIRCUIT_COOLDOWN_SECONDS", "5.0")),
             control_enabled=os.environ.get("GATEWAY_CONTROL_ENABLED", "true").lower()
             in ("1", "true", "yes"),
+            db_path=os.environ.get("GATEWAY_DB_PATH", "data/gateway-history.db"),
+            rate_limit_per_minute=int(os.environ.get("GATEWAY_RATE_LIMIT_PER_MINUTE", "120")),
+            api_key=os.environ.get("GATEWAY_API_KEY") or None,
         )
 
 
@@ -84,4 +90,18 @@ def build_gateway(settings: Settings | None = None) -> Gateway:
         retry_backoff_seconds=settings.retry_backoff_seconds,
         failure_threshold=settings.failure_threshold,
         cooldown_seconds=settings.cooldown_seconds,
+    )
+
+
+def build_service(settings: Settings | None = None):
+    """Gateway + service layer (validation, rate limit, audit) from settings."""
+    from .ratelimit import TokenBucketLimiter
+    from .service import GatewayService
+    from .storage import HistoryRepository
+    settings = settings or Settings.from_env()
+    return GatewayService(
+        build_gateway(settings),
+        repository=HistoryRepository(settings.db_path),
+        limiter=TokenBucketLimiter(settings.rate_limit_per_minute),
+        api_key=settings.api_key,
     )
